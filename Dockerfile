@@ -19,4 +19,5 @@ FROM gcr.io/distroless/static-debian12
 COPY --from=build /container-control /container-control
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s CMD ["/container-control", "healthcheck"]
+
 ENTRYPOINT ["/container-control"]
