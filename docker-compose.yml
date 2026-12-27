@@ -1,0 +1,27 @@
+services:
+  panel:
+    container_name: container-control
+    image: container-control
+    build: .
+    env_file: .env
+    environment:
+      PORT: ${PORT:-8080}
+      DB_PATH: /data/container-control.db
+    ports:
+      - "127.0.0.1:${PORT:-8080}:${PORT:-8080}"
+    volumes:
+      - data:/data
+      # Quem acessa este socket controla o servidor inteiro. Não publique a porta sem HTTPS.
+      - /var/run/docker.sock:/var/run/docker.sock
+    labels:
+      container-control.protected: "true"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 40s
+    restart: always
+
+volumes:
+  data:
