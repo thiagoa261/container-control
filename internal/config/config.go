@@ -57,7 +57,7 @@ func Load(getenv func(string) string) (Config, error) {
 
 	copy(cfg.EncryptionKey[:], key)
 
-	if cfg.Port, err = strconv.Atoi(value("PORT", "8080")); err != nil || cfg.Port < 1 || cfg.Port > 65535 {
+	if cfg.Port, err = strconv.Atoi(value("PORT", "3000")); err != nil || cfg.Port < 1 || cfg.Port > 65535 {
 		return Config{}, fmt.Errorf("PORT inválida: use um número de 1 a 65535")
 	}
 

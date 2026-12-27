@@ -21,7 +21,7 @@ func TestLoadUsesDefaults(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if cfg.Port != 8080 || cfg.DBPath != "data/container-control.db" || cfg.ServerName != "Servidor" {
+	if cfg.Port != 3000 || cfg.DBPath != "data/container-control.db" || cfg.ServerName != "Servidor" {
 		t.Errorf("padrões inesperados: %+v", cfg)
 	}
 

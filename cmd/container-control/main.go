@@ -54,7 +54,7 @@ func run(args []string) error {
 
 		return serve(cfg)
 	case "healthcheck":
-		return healthcheck(cmp.Or(os.Getenv("PORT"), "8080"))
+		return healthcheck(cmp.Or(os.Getenv("PORT"), "3000"))
 	case "disable-2fa":
 		cfg, err := config.Load(os.Getenv)
 		if err != nil {
