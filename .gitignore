@@ -1,0 +1,5 @@
+.env
+data/
+bin/
+tools/
+internal/web/static/app.css
