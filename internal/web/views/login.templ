@@ -1,0 +1,56 @@
+package views
+
+type LoginData struct {
+	ServerName string
+	Username   string
+	Error      string
+}
+
+templ Login(data LoginData) {
+	@document("Entrar") {
+		<body class="login">
+			<main class="card login-card">
+				@mark()
+				<h1>Container Control</h1>
+				<p class="muted">{ data.ServerName }</p>
+				<form method="post" action="/login">
+					if data.Error != "" {
+						<p class="form-error" role="alert">{ data.Error }</p>
+					}
+					<label class="field">
+						Usuário
+						<input class="input" name="username" value={ data.Username } autocomplete="username" autocapitalize="none" required autofocus/>
+					</label>
+					<label class="field">
+						Senha
+						<input class="input" name="password" type="password" autocomplete="current-password" required/>
+					</label>
+					<button class="button button-primary" type="submit">Entrar</button>
+				</form>
+			</main>
+		</body>
+	}
+}
+
+templ LoginCode(message string) {
+	@document("Código de acesso") {
+		<body class="login">
+			<main class="card login-card">
+				@mark()
+				<h1>Código de acesso</h1>
+				<p class="muted">Abra o app autenticador e digite o código. Se perdeu o celular, use um código de recuperação.</p>
+				<form method="post" action="/login/code">
+					if message != "" {
+						<p class="form-error" role="alert">{ message }</p>
+					}
+					<label class="field">
+						Código
+						@codeInput()
+					</label>
+					<button class="button button-primary" type="submit">Entrar</button>
+					<a class="link" href="/login">Voltar</a>
+				</form>
+			</main>
+		</body>
+	}
+}

@@ -1,0 +1,97 @@
+package views
+
+templ Account(data AccountData) {
+	@Page("Conta", data.Shell) {
+		<div id="account" hx-get="/account" hx-select="#account-content" hx-disinherit="hx-select" hx-trigger="account-changed from:body">
+			<div id="account-content">
+				<header class="title-row">
+					<div>
+						<h1>Conta</h1>
+						<p class="finding">Você entrou como { data.Shell.Username }</p>
+					</div>
+				</header>
+				<section class="card setting">
+					<div>
+						<h2>Login em dois fatores</h2>
+						if data.TwoFactor {
+							<p>Ligado. Depois da senha, o login pede um código do app autenticador.</p>
+							<p class="muted">{ recoveryCodesLeft(data.RecoveryCodes) }</p>
+						} else {
+							<p>Desligado. O login pede só o usuário e a senha.</p>
+							<p class="muted">Com ele, quem descobrir a senha ainda precisa do seu celular para entrar.</p>
+						}
+					</div>
+					if data.TwoFactor {
+						<button class="button" type="button" hx-get="/account/two-factor/disable" hx-target="#dialog">Desligar</button>
+					} else {
+						<button class="button button-primary" type="button" hx-get="/account/two-factor/new" hx-target="#dialog">Ligar</button>
+					}
+				</section>
+			</div>
+		</div>
+	}
+}
+
+templ EnableTwoFactorDialog(form TwoFactorForm) {
+	<form hx-post="/account/two-factor" hx-target="#dialog">
+		<h2 id="dialog-title">Ligar o login em dois fatores</h2>
+		<p>Leia o código com um app autenticador, como o Google Authenticator, o Authy ou o 1Password.</p>
+		<svg class="qr" viewBox={ form.QR.ViewBox() } role="img" aria-label="QR code para o app autenticador" shape-rendering="crispEdges">
+			<path d={ form.QR.Path }></path>
+		</svg>
+		<p>
+			<span class="sub">Se não conseguir ler, digite esta chave no app:</span>
+			<code class="secret">{ spacedSecret(form.Secret) }</code>
+		</p>
+		<input type="hidden" name="secret" value={ form.Secret }/>
+		<label class="field">
+			Código de 6 dígitos que o app mostra
+			@codeInput()
+		</label>
+		if form.Error != "" {
+			<p class="form-error" role="alert">{ form.Error }</p>
+		}
+		<div class="dialog-actions">
+			<button class="button" type="button" data-close>Cancelar</button>
+			<button class="button button-primary" type="submit">Ligar</button>
+		</div>
+	</form>
+}
+
+templ RecoveryCodesDialog(codes []string) {
+	<div class="dialog-body" data-keep-open>
+		<h2 id="dialog-title">Guarde os códigos de recuperação</h2>
+		<p>O login em dois fatores está ligado. Se perder o celular, use um destes códigos no lugar do código do app. Cada um vale uma vez.</p>
+		<ul class="recovery-codes">
+			for _, code := range codes {
+				<li><code>{ code }</code></li>
+			}
+		</ul>
+		<p class="muted">Eles não aparecem de novo depois que você fechar.</p>
+		<div class="dialog-actions">
+			<button class="button button-primary" type="button" data-close>Já guardei</button>
+		</div>
+	</div>
+}
+
+templ DisableTwoFactorDialog(message string) {
+	<form hx-post="/account/two-factor/disable" hx-target="#dialog">
+		<h2 id="dialog-title">Desligar o login em dois fatores?</h2>
+		<p>O login volta a pedir só o usuário e a senha, e os códigos de recuperação deixam de valer.</p>
+		<label class="field">
+			Código do app ou de recuperação
+			@codeInput()
+		</label>
+		if message != "" {
+			<p class="form-error" role="alert">{ message }</p>
+		}
+		<div class="dialog-actions">
+			<button class="button" type="button" data-close>Cancelar</button>
+			<button class="button button-primary" type="submit">Desligar</button>
+		</div>
+	</form>
+}
+
+templ codeInput() {
+	<input class="input" name="code" inputmode="numeric" autocomplete="one-time-code" required autofocus/>
+}

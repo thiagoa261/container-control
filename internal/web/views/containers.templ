@@ -1,0 +1,160 @@
+package views
+
+import (
+	"fmt"
+	"time"
+)
+
+templ Containers(data ContainersData) {
+	@Page("Containers", data.Shell) {
+		<div
+			id="containers"
+			hx-ext="sse"
+			sse-connect="/events"
+			hx-get="/partials/containers"
+			hx-trigger="sse:containers, refresh, containers-changed from:body, every 60s"
+		>
+			@ContainerList(data)
+		</div>
+	}
+}
+
+templ ContainerList(data ContainersData) {
+	<header class="title-row">
+		<div>
+			<h1>Containers</h1>
+			if !data.Unavailable {
+				<p class="finding">{ Summary(data.Rows, data.Now) }</p>
+			}
+		</div>
+		if len(data.Rows) > 0 {
+			<ul class="legend">
+				<li><span class="swatch swatch-span"></span>Parada programada</li>
+				<li><span class="swatch swatch-now"></span>Agora, { data.Now.Format("15:04") }</li>
+			</ul>
+		}
+	</header>
+	if data.Unavailable {
+		<section class="card empty">
+			<h2>Não foi possível falar com o Docker</h2>
+			<p class="muted">Confira se ele está rodando no servidor. Esta tela volta sozinha quando a conexão voltar.</p>
+		</section>
+	} else if len(data.Rows) == 0 {
+		<section class="card empty">
+			<p class="muted">Os containers aparecem aqui assim que forem criados no servidor.</p>
+		</section>
+	} else {
+		<section class="card">
+			<table class="containers">
+				<thead>
+					<tr>
+						<th scope="col">Container</th>
+						<th scope="col">Estado</th>
+						<th scope="col">Portas</th>
+						<th scope="col">
+							<span class="sr-only">Hoje</span>
+							@rulerScale()
+						</th>
+						<th scope="col"><span class="sr-only">Ações</span></th>
+					</tr>
+				</thead>
+				for _, group := range GroupByProject(data.Rows) {
+					<tbody>
+						<tr class="group">
+							<th scope="rowgroup" colspan="5">{ group.Name }</th>
+						</tr>
+						for _, row := range group.Rows {
+							@containerRow(row, data.Now)
+						}
+					</tbody>
+				}
+			</table>
+		</section>
+	}
+}
+
+templ containerRow(row ContainerRow, now time.Time) {
+	<tr>
+		<td class="cell-name">
+			<a class="name" href={ templ.SafeURL("/containers/" + row.Name) }>{ row.Name }</a>
+			<span class="sub mono">{ row.Image }</span>
+		</td>
+		<td class="cell-state">
+			@containerState(row, now)
+		</td>
+		<td class="cell-ports">
+			if len(row.Ports) == 0 {
+				<span class="muted" aria-label="Nenhuma porta publicada">–</span>
+			} else {
+				{ portsLabel(row.Ports) }
+			}
+		</td>
+		<td class="cell-ruler">
+			@Ruler(row.Spans, now)
+		</td>
+		<td class="cell-actions">
+			@containerActions(row)
+		</td>
+	</tr>
+}
+
+templ containerState(row ContainerRow, now time.Time) {
+	<span class={ "state", templ.KV("state-failed", row.Failed() && row.Pending == "" && row.ReturnsAt.IsZero()) }>
+		<span class={ stateDot(row) }></span>
+		{ stateLabel(row) }
+	</span>
+	if row.Pending == "" {
+		<span class="sub">{ stateDetail(row, now) }</span>
+	}
+}
+
+templ containerActions(row ContainerRow) {
+	if row.Protected {
+		<span class="muted">Este painel</span>
+	} else if row.Pending == "" {
+		{{ primary, menu := actionsFor(row.State) }}
+		<div class="actions">
+			if primary != nil {
+				@actionButton(row.Name, *primary, "button")
+			}
+			<details class="menu">
+				<summary class="button button-icon" aria-label={ "Ações de " + row.Name }>
+					@dots()
+				</summary>
+				<div class="menu-items">
+					for _, item := range menu {
+						@actionButton(row.Name, item, "menu-item")
+					}
+				</div>
+			</details>
+		</div>
+	}
+}
+
+templ actionButton(name string, item actionItem, class string) {
+	if item.Confirm {
+		<button class={ class } type="button" hx-get={ fmt.Sprintf("/containers/%s/confirm/%s", name, item.Name) } hx-target="#dialog">{ item.Label }</button>
+	} else {
+		<button class={ class } type="button" hx-post={ fmt.Sprintf("/containers/%s/%s", name, item.Name) } hx-target="#notice" hx-disabled-elt="this">{ item.Label }</button>
+	}
+}
+
+templ ConfirmDialog(name string, c Confirmation) {
+	<form hx-post={ fmt.Sprintf("/containers/%s/%s", name, c.Action) } hx-target="#notice" data-close-on-submit>
+		<h2 id="dialog-title">{ c.Title }</h2>
+		<p>{ c.Text }</p>
+		if c.Action == "recreate" {
+			<label class="check">
+				<input type="checkbox" name="pull" value="1"/>
+				<span>
+					Baixar a versão mais nova da imagem
+					<span class="sub">Imagens construídas neste servidor não podem ser baixadas. Para elas, deixe desmarcado: a última construída já é usada.</span>
+				</span>
+			</label>
+		}
+		<div class="dialog-actions">
+			<button class="button" type="button" data-close>Cancelar</button>
+			<button class="button button-primary" type="submit">{ c.Button }</button>
+		</div>
+	</form>
+}

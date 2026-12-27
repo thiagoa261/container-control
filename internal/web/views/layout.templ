@@ -1,0 +1,103 @@
+package views
+
+type Shell struct {
+	ServerName string
+	Username   string
+	Current    string
+}
+
+type navItem struct {
+	Href  string
+	Label string
+}
+
+var navItems = []navItem{
+	{Href: "/", Label: "Containers"},
+	{Href: "/schedules", Label: "Agenda"},
+	{Href: "/history", Label: "Histórico"},
+	{Href: "/account", Label: "Conta"},
+}
+
+templ Page(title string, shell Shell) {
+	@document(title) {
+		<body>
+			<nav class="rail" aria-label="Principal">
+				<a class="rail-mark" href="/" aria-label="Container Control">
+					@mark()
+				</a>
+				for _, item := range navItems {
+					<a
+						class="rail-item"
+						href={ templ.SafeURL(item.Href) }
+						if item.Href == shell.Current {
+							aria-current="page"
+						}
+					>
+						@navIcon(item.Href)
+						<span class="rail-label">{ item.Label }</span>
+					</a>
+				}
+				<form class="rail-exit" method="post" action="/logout">
+					<button class="rail-item" type="submit">
+						@navIcon("exit")
+						<span class="rail-label">Sair</span>
+					</button>
+				</form>
+			</nav>
+			<main class="canvas">
+				<p class="scope">Container Control <span aria-hidden="true">/</span> { shell.ServerName }</p>
+				{ children... }
+			</main>
+			<div id="notice" role="alert"></div>
+			<dialog id="dialog" aria-labelledby="dialog-title"></dialog>
+			<script src="/static/htmx.min.js" defer></script>
+			<script src="/static/htmx-sse.min.js" defer></script>
+			<script src="/static/app.js" defer></script>
+		</body>
+	}
+}
+
+templ Notice(message string) {
+	<div class="notice notice-error">
+		<p>{ message }</p>
+		<button class="button button-quiet" type="button" data-dismiss>Fechar</button>
+	</div>
+}
+
+templ Info(message string) {
+	<div class="notice">
+		<p>{ message }</p>
+		<button class="button button-quiet" type="button" data-dismiss>Fechar</button>
+	</div>
+}
+
+templ dots() {
+	<svg class="icon icon-solid" viewBox="0 0 18 18" aria-hidden="true">
+		<circle cx="4" cy="9" r="1.4"></circle>
+		<circle cx="9" cy="9" r="1.4"></circle>
+		<circle cx="14" cy="9" r="1.4"></circle>
+	</svg>
+}
+
+templ mark() {
+	<svg class="mark" viewBox="0 0 24 24" aria-hidden="true">
+		<path d="M2 5h20v4H2zM2 10.5h6v3H2zM16 10.5h6v3h-6zM2 15h20v4H2z"></path>
+	</svg>
+}
+
+templ navIcon(name string) {
+	<svg class="icon" viewBox="0 0 18 18" aria-hidden="true">
+		switch name {
+			case "/":
+				<path d="M2.5 5.5 9 2.5l6.5 3v7L9 15.5l-6.5-3zM2.5 5.5 9 8.5l6.5-3M9 8.5v7"></path>
+			case "/schedules":
+				<path d="M9 2.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM9 5.5V9l2.5 1.5"></path>
+			case "/history":
+				<path d="M3 4.5h12M3 9h12M3 13.5h7"></path>
+			case "/account":
+				<path d="M9 2.5a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM3 15.5c0-3 2.5-4.5 6-4.5s6 1.5 6 4.5"></path>
+			default:
+				<path d="M7 2.5H3.5v13H7M11 5.5 14.5 9 11 12.5M14.5 9H7"></path>
+		}
+	</svg>
+}

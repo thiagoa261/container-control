@@ -1,0 +1,154 @@
+package views
+
+import (
+	"github.com/thiagoa261/container-control/internal/docker"
+	"net/url"
+)
+
+templ Detail(data DetailData) {
+	@Page(data.Name, data.Shell) {
+		<div
+			id="detail"
+			hx-ext="sse"
+			sse-connect="/events"
+			hx-get={ "/containers/" + data.Name }
+			hx-select="#detail-content"
+			hx-disinherit="hx-select"
+			hx-trigger="sse:containers, refresh, containers-changed from:body, every 60s"
+		>
+			<div id="detail-content" data-state={ data.Row.State }>
+				if data.Problem != "" {
+					@detailProblem(data)
+				} else {
+					@detailContent(data)
+				}
+			</div>
+		</div>
+		if data.Problem == "" {
+			<section class="card logs">
+				<header class="card-head">
+					<h2>Logs</h2>
+					<p class="muted" id="logs-status" aria-live="polite">Carregando…</p>
+				</header>
+				<div class="log-lines" id="logs" data-logs={ "/containers/" + data.Name + "/logs" } tabindex="0" role="log" aria-live="off" aria-label={ "Logs de " + data.Name }></div>
+			</section>
+		}
+	}
+}
+
+templ detailProblem(data DetailData) {
+	<header class="title-row">
+		<h1>{ data.Name }</h1>
+	</header>
+	<section class="card empty">
+		<h2>{ data.Problem }</h2>
+		<p><a class="link" href="/">Ver todos os containers</a></p>
+	</section>
+}
+
+templ detailContent(data DetailData) {
+	<header class="title-row">
+		<div>
+			<h1>{ data.Name }</h1>
+			<p class={ "finding state", templ.KV("state-failed", data.Row.Failed() && data.Row.Pending == "" && data.Row.ReturnsAt.IsZero()) }>
+				<span class={ stateDot(data.Row) }></span>
+				{ detailFinding(data.Row, data.Now) }
+			</p>
+		</div>
+		if data.Row.Protected {
+			<p class="muted">Este painel</p>
+		} else if data.Row.Pending == "" {
+			<div class="actions">
+				for _, item := range detailActions(data.Row.State) {
+					@actionButton(data.Name, item, "button")
+				}
+			</div>
+		}
+	</header>
+	<div class="detail-grid">
+		<section class="card facts">
+			<h2>Configuração</h2>
+			<dl>
+				<div>
+					<dt>Imagem</dt>
+					<dd class="mono">{ data.Row.Image }</dd>
+				</div>
+				if data.Row.Project != "" {
+					<div>
+						<dt>Projeto</dt>
+						<dd>{ data.Row.Project }</dd>
+					</div>
+				}
+				<div>
+					<dt>Portas</dt>
+					<dd>
+						if len(data.Row.Ports) == 0 {
+							Nenhuma publicada
+						} else {
+							{ portsLabel(data.Row.Ports) }
+						}
+					</dd>
+				</div>
+				if data.Row.ID != "" {
+					<div>
+						<dt>ID</dt>
+						<dd class="mono">{ data.Row.ID[:min(len(data.Row.ID), 12)] }</dd>
+					</div>
+				}
+			</dl>
+		</section>
+		<section class="card facts">
+			<header class="card-head">
+				<h2>Horários</h2>
+				<a class="link" href="/schedules">Ver agenda</a>
+			</header>
+			@Ruler(data.Row.Spans, data.Now)
+			<div class="muted">
+				@rulerScale()
+			</div>
+			if len(data.Schedules) == 0 {
+				<p class="muted mt-4">Sem parada programada.</p>
+			} else {
+				<ul>
+					for _, item := range data.Schedules {
+						<li class={ templ.KV("muted", !item.Enabled) }>
+							{ actionLabel(item.Action) }: { DescribeSchedule(item) }
+							if !item.Enabled {
+								(desligado)
+							}
+						</li>
+					}
+				</ul>
+			}
+		</section>
+		<section class="card facts">
+			<header class="card-head">
+				<h2>Últimas ações</h2>
+				if len(data.Actions) > 0 {
+					<a class="link" href={ templ.SafeURL("/history?container=" + url.QueryEscape(data.Name)) }>Ver todas</a>
+				}
+			</header>
+			if len(data.Actions) == 0 {
+				<p class="muted">Nenhuma ação feita pelo painel ainda.</p>
+			} else {
+				<ul>
+					for _, action := range data.Actions {
+						<li>
+							<span class={ templ.KV("text-negative", !action.OK) }>{ actionResult(action) }</span>
+							<span class="muted">{ actorName(action) }, { actionWhen(action.CreatedAt, data.Now) }</span>
+						</li>
+					}
+				</ul>
+			}
+		</section>
+	</div>
+}
+
+templ LogLine(line docker.LogLine) {
+	<p class={ templ.KV("log-stderr", line.Stderr) }>
+		if !line.At.IsZero() {
+			<time datetime={ line.At.Format("2006-01-02T15:04:05Z07:00") } title={ line.At.Format("02/01/2006 15:04:05") }>{ line.At.Format("15:04:05") }</time>
+		}
+		<code>{ line.Text }</code>
+	</p>
+}

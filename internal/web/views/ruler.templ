@@ -1,0 +1,46 @@
+package views
+
+import (
+	"github.com/thiagoa261/container-control/internal/schedule"
+	"strconv"
+	"strings"
+	"time"
+)
+
+func rulerLabel(spans []schedule.Span) string {
+	if len(spans) == 0 {
+		return "Sem parada programada hoje"
+	}
+
+	parts := make([]string, len(spans))
+	for i, span := range spans {
+		parts[i] = span.String()
+	}
+
+	return "Parado " + strings.Join(parts, " e ")
+}
+
+func minuteOf(now time.Time) int {
+	return now.Hour()*60 + now.Minute()
+}
+
+// Ruler mostra o dia de 0h a 24h, com as paradas programadas e a hora atual.
+templ Ruler(spans []schedule.Span, now time.Time) {
+	<svg class="ruler" viewBox="0 0 1440 10" preserveAspectRatio="none" role="img" aria-label={ rulerLabel(spans) }>
+		<rect class="ruler-track" x="0" y="3" width="1440" height="4"></rect>
+		for _, span := range spans {
+			<rect class="ruler-span" x={ strconv.Itoa(span.Start) } width={ strconv.Itoa(span.End - span.Start) } y="2" height="6"></rect>
+		}
+		<rect class="ruler-now" x={ strconv.Itoa(minuteOf(now)) } y="0" width="4" height="10"></rect>
+	</svg>
+}
+
+templ rulerScale() {
+	<span class="ruler-scale" aria-hidden="true">
+		<span>0h</span>
+		<span>6h</span>
+		<span>12h</span>
+		<span>18h</span>
+		<span>24h</span>
+	</span>
+}

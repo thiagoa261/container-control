@@ -1,0 +1,212 @@
+package views
+
+import (
+	"fmt"
+	"github.com/thiagoa261/container-control/internal/schedule"
+	"strconv"
+	"time"
+)
+
+templ Schedules(data SchedulesData) {
+	@Page("Agenda", data.Shell) {
+		<div
+			id="schedules"
+			hx-ext="sse"
+			sse-connect="/events"
+			hx-get="/schedules"
+			hx-select="#schedules-content"
+			hx-disinherit="hx-select"
+			hx-trigger="sse:containers, refresh, schedules-changed from:body, every 60s"
+		>
+			<div id="schedules-content">
+				@scheduleList(data)
+			</div>
+		</div>
+	}
+}
+
+templ scheduleList(data SchedulesData) {
+	<header class="title-row">
+		<div>
+			<h1>Agenda</h1>
+			<p class="finding">{ SchedulesSummary(data.Rows, data.Now) }</p>
+		</div>
+		<button class="button button-primary" type="button" hx-get="/schedules/new" hx-target="#dialog">Novo horário</button>
+	</header>
+	if len(data.Rows) == 0 {
+		<section class="card empty">
+			<p class="muted">Programe os dias e as horas em que um container fica parado. Ele volta sozinho no fim.</p>
+		</section>
+	} else {
+		<section class="card">
+			<table class="schedules">
+				<thead>
+					<tr>
+						<th scope="col">Container</th>
+						<th scope="col">Horário</th>
+						<th scope="col">
+							<span class="sr-only">Trecho do dia</span>
+							@rulerScale()
+						</th>
+						<th scope="col">Situação</th>
+						<th scope="col"><span class="sr-only">Ações</span></th>
+					</tr>
+				</thead>
+				<tbody>
+					for _, row := range data.Rows {
+						@scheduleRow(row, data.Now)
+					}
+				</tbody>
+			</table>
+		</section>
+	}
+}
+
+templ scheduleRow(row ScheduleRow, now time.Time) {
+	<tr class={ templ.KV("row-off", !row.Enabled) }>
+		<td class="cell-name">
+			<span class="name">{ row.ContainerName }</span>
+			<span class="sub">{ actionLabel(row.Action) }</span>
+		</td>
+		<td class="cell-time">
+			{ Interval(row.Schedule) }
+			<span class="sub">{ schedule.DescribeDays(row.Days) }</span>
+		</td>
+		<td class="cell-ruler">
+			@Ruler(daySpans(row.Schedule), now)
+		</td>
+		<td class={ "cell-status", templ.KV("text-negative", row.Missing) }>{ scheduleStatus(row, now) }</td>
+		<td class="cell-actions">
+			<div class="actions">
+				<button
+					class="switch"
+					type="button"
+					role="switch"
+					aria-checked={ strconv.FormatBool(row.Enabled) }
+					aria-label={ "Horário de " + row.ContainerName + ", " + DescribeSchedule(row.Schedule) }
+					hx-post={ fmt.Sprintf("/schedules/%d/toggle", row.ID) }
+					hx-target="#notice"
+				></button>
+				<details class="menu">
+					<summary class="button button-icon" aria-label={ "Opções do horário de " + row.ContainerName }>
+						@dots()
+					</summary>
+					<div class="menu-items">
+						<button class="menu-item" type="button" hx-get={ fmt.Sprintf("/schedules/%d/edit", row.ID) } hx-target="#dialog">Editar</button>
+						<button class="menu-item" type="button" hx-get={ fmt.Sprintf("/schedules/%d/delete", row.ID) } hx-target="#dialog">Excluir</button>
+					</div>
+				</details>
+			</div>
+		</td>
+	</tr>
+}
+
+templ ScheduleDialog(form ScheduleForm) {
+	<form
+		if form.ID == 0 {
+			hx-post="/schedules"
+		} else {
+			hx-put={ fmt.Sprintf("/schedules/%d", form.ID) }
+		}
+		hx-target="#dialog"
+		novalidate
+	>
+		<h2 id="dialog-title">
+			if form.ID == 0 {
+				Novo horário
+			} else {
+				Editar horário
+			}
+		</h2>
+		if message := form.Errors["form"]; message != "" {
+			<p class="form-error" role="alert">{ message }</p>
+		}
+		<label class="field">
+			Container
+			<select class="input" name="container" aria-describedby="error-container">
+				for _, name := range form.Containers {
+					<option value={ name } selected?={ name == form.Container }>{ name }</option>
+				}
+			</select>
+			@fieldError(form, "container")
+		</label>
+		<fieldset class="field">
+			<legend>O que fazer no início</legend>
+			<label class="check">
+				<input type="radio" name="action" value="stop" checked?={ form.Action != "pause" }/>
+				<span>Parar<span class="sub">Encerra o programa e libera a memória.</span></span>
+			</label>
+			<label class="check">
+				<input type="radio" name="action" value="pause" checked?={ form.Action == "pause" }/>
+				<span>Pausar<span class="sub">Congela o programa. Volta na hora, mas continua ocupando memória.</span></span>
+			</label>
+			@fieldError(form, "action")
+		</fieldset>
+		<fieldset class="field">
+			<legend>Dias em que começa</legend>
+			<div class="days">
+				for _, day := range schedule.Week {
+					<label>
+						<input type="checkbox" name="day" value={ strconv.Itoa(int(day)) } checked?={ form.Days&(1<<day) != 0 }/>
+						<span>{ schedule.DayName(day) }</span>
+					</label>
+				}
+			</div>
+			@fieldError(form, "day")
+		</fieldset>
+		<div class="times">
+			<label class="field">
+				Para às
+				<input class="input" type="time" name="start" value={ form.Start } required/>
+				@fieldError(form, "start")
+			</label>
+			<label class="field">
+				Volta às
+				<input class="input" type="time" name="end" value={ form.End } required/>
+				@fieldError(form, "end")
+			</label>
+		</div>
+		<div
+			class="preview"
+			aria-live="polite"
+			hx-get="/schedules/preview"
+			hx-trigger="load, change from:closest form"
+			hx-include="closest form"
+			hx-target="this"
+		></div>
+		<div class="dialog-actions">
+			<button class="button" type="button" data-close>Cancelar</button>
+			<button class="button button-primary" type="submit">Salvar</button>
+		</div>
+	</form>
+}
+
+templ fieldError(form ScheduleForm, field string) {
+	if message := form.Errors[field]; message != "" {
+		<span class="form-error" id={ "error-" + field }>{ message }</span>
+	}
+}
+
+templ SchedulePreview(data PreviewData) {
+	if data.Text != "" {
+		@Ruler(data.Spans, data.Now)
+		@rulerScale()
+		<p>{ data.Text }</p>
+	}
+}
+
+templ DeleteScheduleDialog(row ScheduleRow, now time.Time) {
+	<form hx-delete={ fmt.Sprintf("/schedules/%d", row.ID) } hx-target="#notice" data-close-on-submit>
+		<h2 id="dialog-title">Excluir o horário de { row.ContainerName }?</h2>
+		<p>
+			{ DescribeSchedule(row.Schedule) }.
+			if row.Opened {
+				Continua parado. Inicie manualmente quando quiser.
+			}
+		</p>
+		<div class="dialog-actions">
+			<button class="button" type="button" data-close>Cancelar</button>
+			<button class="button button-primary" type="submit">Excluir</button>
+		</div>
+	</form>
+}

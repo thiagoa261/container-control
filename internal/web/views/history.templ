@@ -1,0 +1,86 @@
+package views
+
+import "github.com/thiagoa261/container-control/internal/store"
+
+templ History(data HistoryData) {
+	@Page("Histórico", data.Shell) {
+		<div id="history">
+			<header class="title-row">
+				<div>
+					<h1>Histórico</h1>
+					<p class="finding">O que foi feito nos últimos 90 dias</p>
+				</div>
+				if len(data.Containers) > 0 {
+					<label class="filter">
+						<span class="muted">Container</span>
+						<select class="input" name="container" hx-get="/history" hx-target="#history" hx-select="#history" hx-swap="outerHTML" hx-push-url="true">
+							<option value="">Todos</option>
+							for _, name := range data.Containers {
+								<option value={ name } selected?={ name == data.Filter }>{ name }</option>
+							}
+						</select>
+					</label>
+				}
+			</header>
+			if len(data.Actions) == 0 {
+				<section class="card empty">
+					<p class="muted">As ações feitas por você e pela agenda aparecem aqui.</p>
+				</section>
+			} else {
+				<section class="card">
+					<table class="history">
+						<thead>
+							<tr>
+								<th scope="col">Hora</th>
+								<th scope="col">Ação</th>
+								<th scope="col">Container</th>
+								<th scope="col">Quem</th>
+							</tr>
+						</thead>
+						@HistoryRows(data)
+					</table>
+				</section>
+			}
+		</div>
+	}
+}
+
+templ HistoryRows(data HistoryData) {
+	for _, day := range groupByDay(data) {
+		<tbody>
+			if day.Title != "" {
+				<tr class="group">
+					<th scope="rowgroup" colspan="4">{ day.Title }</th>
+				</tr>
+			}
+			for _, action := range day.Actions {
+				@historyRow(action, data)
+			}
+		</tbody>
+	}
+	if data.HasMore {
+		<tbody class="more">
+			<tr>
+				<td colspan="4">
+					<button class="button" type="button" hx-get={ moreURL(data) } hx-target="closest tbody" hx-swap="outerHTML">Carregar mais</button>
+				</td>
+			</tr>
+		</tbody>
+	}
+}
+
+templ historyRow(action store.Action, data HistoryData) {
+	<tr>
+		<td class="cell-clock">
+			<time datetime={ action.CreatedAt.Format("2006-01-02T15:04:05Z07:00") }>{ action.CreatedAt.In(data.Now.Location()).Format("15:04") }</time>
+		</td>
+		<td class={ "cell-result", templ.KV("text-negative", !action.OK) }>
+			{ actionResult(action) }
+			if action.Detail != "" {
+				<span class="sub">{ action.Detail }</span>
+			}
+		</td>
+		<td class="cell-name"><span class="name">{ action.ContainerName }</span></td>
+		<td class="cell-actor">{ actorName(action) }</td>
+	</tr>
+}
