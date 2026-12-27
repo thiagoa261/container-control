@@ -5,13 +5,12 @@ services:
     build: .
     env_file: .env
     environment:
-      PORT: ${PORT:-8080}
+      PORT: ${PORT}
       DB_PATH: /data/container-control.db
     ports:
-      - "127.0.0.1:${PORT:-8080}:${PORT:-8080}"
+      - "127.0.0.1:${PORT:?defina PORT no .env}:${PORT}"
     volumes:
       - data:/data
-      # Quem acessa este socket controla o servidor inteiro. Não publique a porta sem HTTPS.
       - /var/run/docker.sock:/var/run/docker.sock
     labels:
       container-control.protected: "true"
