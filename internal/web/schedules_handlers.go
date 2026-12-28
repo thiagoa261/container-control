@@ -1,7 +1,6 @@
 package web
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -71,11 +70,7 @@ func (s *server) editSchedule(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) createSchedule(w http.ResponseWriter, r *http.Request) {
-	s.saveSchedule(w, r, 0, func(ctx context.Context, item schedule.Schedule) error {
-		_, err := s.Store.AddSchedule(ctx, item)
-
-		return err
-	})
+	s.saveSchedule(w, r, 0)
 }
 
 func (s *server) updateSchedule(w http.ResponseWriter, r *http.Request) {
@@ -84,15 +79,10 @@ func (s *server) updateSchedule(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	s.saveSchedule(w, r, item.ID, s.Store.UpdateSchedule)
+	s.saveSchedule(w, r, item.ID)
 }
 
-func (s *server) saveSchedule(
-	w http.ResponseWriter,
-	r *http.Request,
-	id int64,
-	save func(context.Context, schedule.Schedule) error,
-) {
+func (s *server) saveSchedule(w http.ResponseWriter, r *http.Request, id int64) {
 	if err := r.ParseForm(); err != nil {
 		s.render(w, r, http.StatusBadRequest, views.Notice("Formulário inválido"))
 		return
@@ -101,7 +91,7 @@ func (s *server) saveSchedule(
 	form, item := parseSchedule(r.PostForm)
 	form.ID, item.ID, item.Enabled = id, id, true
 
-	target, err := s.Containers.Get(r.Context(), form.Container)
+	err := s.book.CheckContainer(r.Context(), form.Container)
 
 	switch {
 	case errors.Is(err, containers.ErrNotFound):
@@ -109,11 +99,6 @@ func (s *server) saveSchedule(
 	case err != nil:
 		s.failAction(w, r, err)
 		return
-	case target.Protected:
-		s.failAction(w, r, containers.ErrProtected)
-		return
-	default:
-		item.ContainerName = target.Name
 	}
 
 	if len(form.Errors) > 0 {
@@ -121,25 +106,18 @@ func (s *server) saveSchedule(
 		return
 	}
 
-	existing, err := s.Store.Schedules(r.Context())
-	if err != nil {
-		s.fail(w, err)
-		return
-	}
+	_, err = s.book.Save(r.Context(), item)
 
-	for _, other := range existing {
-		if other.ID == id || other.ContainerName != item.ContainerName || !schedule.Overlaps(item, other) {
-			continue
-		}
-
-		form.Errors["form"] = "Já existe um horário que cruza com este: " + views.DescribeSchedule(other)
+	var overlap *schedule.OverlapError
+	if errors.As(err, &overlap) {
+		form.Errors["form"] = "Já existe um horário que cruza com este: " + views.DescribeSchedule(overlap.Other)
 		w.Header().Set("HX-Retarget", "#dialog")
 		s.showScheduleForm(w, r, http.StatusConflict, form)
 
 		return
 	}
 
-	if err := save(r.Context(), item); err != nil {
+	if err != nil {
 		s.fail(w, err)
 		return
 	}
@@ -184,18 +162,7 @@ func (s *server) toggleSchedule(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Religado na mesma janela, o horário continua de onde parou. Depois dela, começa do zero,
-	// para não iniciar um container que ficou parado por escolha.
-	if !item.Enabled && !schedule.Handled(item, time.Now().In(s.Location)) {
-		item.LastWindowStart, item.Opened = nil, false
-
-		if err := s.Store.SaveScheduleProgress(r.Context(), item); err != nil {
-			s.fail(w, err)
-			return
-		}
-	}
-
-	if err := s.Store.SetScheduleEnabled(r.Context(), item.ID, !item.Enabled); err != nil {
+	if err := s.book.SetEnabled(r.Context(), item, !item.Enabled); err != nil {
 		s.fail(w, err)
 		return
 	}
@@ -226,7 +193,7 @@ func (s *server) deleteSchedule(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := s.Store.DeleteSchedule(r.Context(), item.ID); err != nil {
+	if err := s.book.Delete(r.Context(), item.ID); err != nil {
 		s.fail(w, err)
 		return
 	}
@@ -303,17 +270,17 @@ func parseSchedule(values url.Values) (views.ScheduleForm, schedule.Schedule) {
 		form.Errors["day"] = "Escolha pelo menos um dia"
 	}
 
-	start, startOK := parseClock(form.Start)
-	if !startOK {
+	start, startErr := schedule.ParseClock(form.Start)
+	if startErr != nil {
 		form.Errors["start"] = "Use um horário entre 00:00 e 23:59"
 	}
 
-	end, endOK := parseClock(form.End)
-	if !endOK {
+	end, endErr := schedule.ParseClock(form.End)
+	if endErr != nil {
 		form.Errors["end"] = "Use um horário entre 00:00 e 23:59"
 	}
 
-	if startOK && endOK && start == end {
+	if startErr == nil && endErr == nil && start == end {
 		form.Errors["end"] = "O fim precisa ser diferente do início"
 	}
 
@@ -324,13 +291,4 @@ func parseSchedule(values url.Values) (views.ScheduleForm, schedule.Schedule) {
 		StartMinute:   start,
 		EndMinute:     end,
 	}
-}
-
-func parseClock(value string) (int, bool) {
-	at, err := time.Parse("15:04", value)
-	if err != nil {
-		return 0, false
-	}
-
-	return at.Hour()*60 + at.Minute(), true
 }
