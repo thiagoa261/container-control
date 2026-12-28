@@ -25,6 +25,7 @@ type fakeEngine struct {
 	during     func()
 	logs       chan docker.LogLine
 	logsCtx    context.Context
+	recentLogs []docker.LogLine
 }
 
 func (f *fakeEngine) List(context.Context) ([]docker.Container, error) {
@@ -81,6 +82,14 @@ func (f *fakeEngine) Logs(ctx context.Context, name string, _ int) (<-chan docke
 	f.mu.Unlock()
 
 	return f.logs, nil
+}
+
+func (f *fakeEngine) RecentLogs(ctx context.Context, name string, tail int) ([]docker.LogLine, error) {
+	if _, err := f.Get(ctx, name); err != nil {
+		return nil, err
+	}
+
+	return f.recentLogs[max(0, len(f.recentLogs)-tail):], nil
 }
 
 func (f *fakeEngine) Changes(context.Context) <-chan struct{} { return f.changes }

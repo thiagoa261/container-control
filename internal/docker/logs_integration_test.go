@@ -53,6 +53,30 @@ func TestLogsOfAStoppedContainer(t *testing.T) {
 	}
 }
 
+func TestRecentLogsOfARunningContainer(t *testing.T) {
+	c := newTestClient(t)
+	name := testName(t)
+	docker(t, "run", "-d", "--name", name, "alpine", "sh", "-c", "echo um; echo dois >&2; echo tres; sleep 300")
+
+	time.Sleep(time.Second)
+
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+
+	lines, err := c.RecentLogs(ctx, name, 2)
+	if err != nil {
+		t.Fatalf("deveria terminar com o container no ar: %v", err)
+	}
+
+	if len(lines) != 2 {
+		t.Errorf("linhas = %+v", lines)
+	}
+
+	if _, err := c.RecentLogs(ctx, "nao-existe", 2); !errors.Is(err, ErrNotFound) {
+		t.Errorf("erro = %v", err)
+	}
+}
+
 func TestLogsWithTTY(t *testing.T) {
 	c := newTestClient(t)
 	name := testName(t)

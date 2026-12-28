@@ -6,6 +6,7 @@ import (
 	"io"
 	"log/slog"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -30,6 +31,28 @@ type LogLine struct {
 
 // Logs entrega as últimas linhas e depois as novas, até o container parar ou ctx terminar.
 func (c *Client) Logs(ctx context.Context, name string, tail int) (<-chan LogLine, error) {
+	return c.readLogs(ctx, name, tail, true)
+}
+
+// RecentLogs devolve só as últimas linhas, em ordem de horário.
+func (c *Client) RecentLogs(ctx context.Context, name string, tail int) ([]LogLine, error) {
+	stream, err := c.readLogs(ctx, name, tail, false)
+	if err != nil {
+		return nil, err
+	}
+
+	var lines []LogLine
+	for line := range stream {
+		lines = append(lines, line)
+	}
+
+	// As duas saídas do container chegam em separado e podem vir fora de ordem.
+	slices.SortStableFunc(lines, func(a, b LogLine) int { return a.At.Compare(b.At) })
+
+	return lines, ctx.Err()
+}
+
+func (c *Client) readLogs(ctx context.Context, name string, tail int, follow bool) (<-chan LogLine, error) {
 	info, err := c.api.ContainerInspect(ctx, name, client.ContainerInspectOptions{})
 	if err != nil {
 		return nil, translate(err)
@@ -39,7 +62,7 @@ func (c *Client) Logs(ctx context.Context, name string, tail int) (<-chan LogLin
 		ShowStdout: true,
 		ShowStderr: true,
 		Timestamps: true,
-		Follow:     true,
+		Follow:     follow,
 		Tail:       strconv.Itoa(tail),
 	})
 	if err != nil {

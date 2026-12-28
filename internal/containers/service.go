@@ -39,6 +39,7 @@ type Engine interface {
 	Recreate(ctx context.Context, name string, pull bool) error
 	Changes(ctx context.Context) <-chan struct{}
 	Logs(ctx context.Context, name string, tail int) (<-chan docker.LogLine, error)
+	RecentLogs(ctx context.Context, name string, tail int) ([]docker.LogLine, error)
 }
 
 type History interface {
@@ -82,6 +83,11 @@ func (s *Service) Get(ctx context.Context, name string) (docker.Container, error
 
 func (s *Service) Logs(ctx context.Context, name string, tail int) (<-chan docker.LogLine, error) {
 	return s.engine.Logs(ctx, name, tail)
+}
+
+// RecentLogs devolve só as últimas linhas, sem esperar as próximas.
+func (s *Service) RecentLogs(ctx context.Context, name string, tail int) ([]docker.LogLine, error) {
+	return s.engine.RecentLogs(ctx, name, tail)
 }
 
 // Changes avisa quando o Docker muda e quando uma ação do painel começa ou termina.

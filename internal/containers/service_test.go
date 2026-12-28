@@ -69,6 +69,10 @@ func (f *fakeEngine) Logs(context.Context, string, int) (<-chan docker.LogLine, 
 	return nil, nil
 }
 
+func (f *fakeEngine) RecentLogs(context.Context, string, int) ([]docker.LogLine, error) {
+	return nil, nil
+}
+
 func (f *fakeEngine) Changes(context.Context) <-chan struct{} { return nil }
 
 type fakeHistory struct {
