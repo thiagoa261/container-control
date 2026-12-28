@@ -63,5 +63,3 @@ go run ./cmd/demo                 # http://127.0.0.1:8099
 | ------------------ | ------------------------------------------------------------------------------------ |
 | **Só leitura**     | Ver containers, logs, agenda e histórico                                             |
 | **Controle total** | Também iniciar, parar, pausar, reiniciar e recriar containers, além de mudar a agenda |
-
-Ela não apaga containers, imagens nem volumes, e não roda comandos. Para outros programas, o endereço é `https://seu-dominio/mcp`, com o cabeçalho `Authorization: Bearer <token>`.
