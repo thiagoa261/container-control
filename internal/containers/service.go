@@ -50,6 +50,8 @@ type History interface {
 type Actor struct {
 	Origin   string
 	Username string
+	// TokenName é preenchido quando a ação vem por MCP.
+	TokenName string
 
 	// Retrying evita repetir a mesma falha no histórico a cada nova tentativa.
 	Retrying bool
@@ -233,6 +235,7 @@ func (s *Service) record(ctx context.Context, name, action string, actor Actor, 
 		Action:        action,
 		Origin:        actor.Origin,
 		Username:      actor.Username,
+		TokenName:     actor.TokenName,
 		OK:            result == nil,
 	}
 

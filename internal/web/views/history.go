@@ -102,5 +102,9 @@ func actorName(action store.Action) string {
 		return "Agenda"
 	}
 
+	if action.TokenName != "" {
+		return action.TokenName + ", por MCP"
+	}
+
 	return action.Username
 }
