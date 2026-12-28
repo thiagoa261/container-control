@@ -1,0 +1,109 @@
+package views
+
+import (
+	"fmt"
+	"github.com/thiagoa261/container-control/internal/store"
+)
+
+templ tokensCard(data AccountData) {
+	<section class="card">
+		<div class="setting">
+			<div>
+				<h2>Acesso por MCP</h2>
+				<p>Um token deixa um programa de IA, como o Claude Code ou o VS Code, usar este painel por você.</p>
+				if !data.TwoFactor {
+					<p class="muted">Para gerar um token, ligue antes o login em dois fatores.</p>
+				} else if len(data.Tokens) == 0 {
+					<p class="muted">Nenhum token ainda.</p>
+				}
+			</div>
+			if data.TwoFactor {
+				<button class="button" type="button" hx-get="/account/tokens/new" hx-target="#dialog">Gerar token</button>
+			}
+		</div>
+		if len(data.Tokens) > 0 {
+			<ul class="tokens">
+				for _, token := range data.Tokens {
+					<li>
+						<span class="name">{ token.Name }</span>
+						<span>{ accessName(token) }</span>
+						<span class="muted">{ lastUse(token, data.Now) }</span>
+						<button class="button" type="button" hx-get={ fmt.Sprintf("/account/tokens/%d/revoke", token.ID) } hx-target="#dialog" aria-label={ "Revogar " + token.Name }>Revogar</button>
+					</li>
+				}
+			</ul>
+		}
+	</section>
+}
+
+templ NewTokenDialog(form TokenForm) {
+	<form hx-post="/account/tokens" hx-target="#dialog">
+		<h2 id="dialog-title">Gerar token de MCP</h2>
+		<label class="field">
+			Nome
+			<input class="input" name="name" value={ form.Name } maxlength="40" autocomplete="off" required autofocus aria-describedby="token-name-help"/>
+			<span class="sub" id="token-name-help">Para reconhecer depois, como “notebook”. Aparece no histórico.</span>
+		</label>
+		<fieldset class="field">
+			<legend>O que ele pode fazer</legend>
+			<label class="check">
+				<input type="radio" name="access" value="read" checked?={ form.Access != "full" }/>
+				<span>Só leitura<span class="sub">Vê os containers, os logs, a agenda e o histórico.</span></span>
+			</label>
+			<label class="check">
+				<input type="radio" name="access" value="full" checked?={ form.Access == "full" }/>
+				<span>Controle total<span class="sub">Também inicia, para, pausa, reinicia, recria e muda a agenda.</span></span>
+			</label>
+		</fieldset>
+		<label class="field">
+			Código do app ou de recuperação
+			<input class="input" name="code" inputmode="numeric" autocomplete="one-time-code" required/>
+		</label>
+		if form.Error != "" {
+			<p class="form-error" role="alert">{ form.Error }</p>
+		}
+		<div class="dialog-actions">
+			<button class="button" type="button" data-close>Cancelar</button>
+			<button class="button button-primary" type="submit">Gerar</button>
+		</div>
+	</form>
+}
+
+templ TokenDialog(connection Connection) {
+	<div class="dialog-body" data-keep-open>
+		<h2 id="dialog-title">Copie o token agora</h2>
+		<p>Ele não aparece de novo. Quem tiver o token usa o painel sem senha e sem código, então guarde como uma senha.</p>
+		@copyable("Token", "token-value", connection.Token)
+		<details class="snippet">
+			<summary>Configurar no Claude Code</summary>
+			@copyable("Rode no terminal", "token-claude", connection.ClaudeCode)
+		</details>
+		<details class="snippet">
+			<summary>Configurar no VS Code</summary>
+			@copyable("Cole em .vscode/mcp.json; o token é pedido na primeira vez", "token-vscode", connection.VSCode)
+		</details>
+		<p class="muted">Os logs que a IA ler vão para o serviço dela. Cuidado se eles tiverem senhas ou dados de clientes.</p>
+		<div class="dialog-actions">
+			<button class="button button-primary" type="button" data-close>Já copiei</button>
+		</div>
+	</div>
+}
+
+templ copyable(label, id, text string) {
+	<div class="copyable">
+		<span class="sub">{ label }</span>
+		<button class="link" type="button" data-copy={ id }>Copiar</button>
+		<pre id={ id } tabindex="0">{ text }</pre>
+	</div>
+}
+
+templ RevokeTokenDialog(token store.Token) {
+	<form hx-delete={ fmt.Sprintf("/account/tokens/%d", token.ID) } hx-target="#notice" data-close-on-submit>
+		<h2 id="dialog-title">Revogar o token { token.Name }?</h2>
+		<p>O programa que usa este token perde o acesso na hora. Para voltar, gere outro.</p>
+		<div class="dialog-actions">
+			<button class="button" type="button" data-close>Cancelar</button>
+			<button class="button button-primary" type="submit">Revogar</button>
+		</div>
+	</form>
+}

@@ -85,6 +85,10 @@ func NewServer(deps Deps) http.Handler {
 	private.HandleFunc("POST /account/two-factor", s.enableTwoFactor)
 	private.HandleFunc("GET /account/two-factor/disable", s.confirmDisableTwoFactor)
 	private.HandleFunc("POST /account/two-factor/disable", s.disableTwoFactor)
+	private.HandleFunc("GET /account/tokens/new", s.newToken)
+	private.HandleFunc("POST /account/tokens", s.createToken)
+	private.HandleFunc("GET /account/tokens/{id}/revoke", s.confirmRevokeToken)
+	private.HandleFunc("DELETE /account/tokens/{id}", s.revokeToken)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
