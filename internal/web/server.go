@@ -9,6 +9,8 @@ import (
 
 	"github.com/thiagoa261/container-control/internal/auth"
 	"github.com/thiagoa261/container-control/internal/containers"
+	"github.com/thiagoa261/container-control/internal/mcp"
+	"github.com/thiagoa261/container-control/internal/schedule"
 	"github.com/thiagoa261/container-control/internal/store"
 )
 
@@ -36,6 +38,8 @@ type server struct {
 	codeLimiter  *auth.Limiter
 	twoFactor    *auth.TwoFactor
 	challenges   *auth.Challenges
+	tokens       *auth.Tokens
+	book         *schedule.Book
 
 	// Cada verificação de senha usa 64 MiB; a vaga limita quantas rodam ao mesmo tempo.
 	passwordSlot chan struct{}
@@ -49,6 +53,8 @@ func NewServer(deps Deps) http.Handler {
 		codeLimiter:  auth.NewLimiter(10, 10*time.Minute),
 		twoFactor:    auth.NewTwoFactor(deps.Store, deps.EncryptionKey),
 		challenges:   auth.NewChallenges(),
+		tokens:       auth.NewTokens(deps.Store),
+		book:         schedule.NewBook(deps.Store, deps.Containers, deps.Location),
 		passwordSlot: make(chan struct{}, 2),
 		dummyHash: sync.OnceValue(func() string {
 			hash, _ := auth.HashPassword("senha que ninguém usa")
@@ -79,6 +85,10 @@ func NewServer(deps Deps) http.Handler {
 	private.HandleFunc("POST /account/two-factor", s.enableTwoFactor)
 	private.HandleFunc("GET /account/two-factor/disable", s.confirmDisableTwoFactor)
 	private.HandleFunc("POST /account/two-factor/disable", s.disableTwoFactor)
+	private.HandleFunc("GET /account/tokens/new", s.newToken)
+	private.HandleFunc("POST /account/tokens", s.createToken)
+	private.HandleFunc("GET /account/tokens/{id}/revoke", s.confirmRevokeToken)
+	private.HandleFunc("DELETE /account/tokens/{id}", s.revokeToken)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
@@ -91,6 +101,15 @@ func NewServer(deps Deps) http.Handler {
 	mux.HandleFunc("GET /login/code", s.loginCodePage)
 	mux.HandleFunc("POST /login/code", s.loginCode)
 	mux.HandleFunc("POST /logout", s.logout)
+	mux.Handle("/mcp", mcp.NewHandler(mcp.Deps{
+		Store:      deps.Store,
+		Tokens:     s.tokens,
+		Containers: deps.Containers,
+		Book:       s.book,
+		Location:   deps.Location,
+	}))
+	// Programas de MCP procuram aqui um login por OAuth; sem isto, receberiam a tela de login.
+	mux.Handle("/.well-known/", http.NotFoundHandler())
 	mux.Handle("/", s.requireUser(private))
 
 	return securityHeaders(http.NewCrossOriginProtection().Handler(limitBody(mux)))

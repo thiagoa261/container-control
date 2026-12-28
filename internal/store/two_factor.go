@@ -45,6 +45,7 @@ func (s *Store) EnableTwoFactor(
 	return tx.Commit()
 }
 
+// DisableTwoFactor também revoga os tokens, que só existem para quem usa o dois fatores.
 func (s *Store) DisableTwoFactor(ctx context.Context, userID int64) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -58,6 +59,10 @@ func (s *Store) DisableTwoFactor(ctx context.Context, userID int64) error {
 	}
 
 	if err := deleteRecoveryCodes(ctx, tx, userID); err != nil {
+		return err
+	}
+
+	if _, err := tx.ExecContext(ctx, `DELETE FROM tokens WHERE user_id = ?`, userID); err != nil {
 		return err
 	}
 

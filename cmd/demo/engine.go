@@ -102,6 +102,19 @@ func (e *engine) Recreate(_ context.Context, name string, _ bool) error {
 	return e.set(name, "running")
 }
 
+func (e *engine) RecentLogs(ctx context.Context, name string, tail int) ([]docker.LogLine, error) {
+	if _, err := e.Get(ctx, name); err != nil {
+		return nil, err
+	}
+
+	var lines []docker.LogLine
+	for i := tail; i > 0; i-- {
+		lines = append(lines, sampleLine(i, time.Now().Add(-time.Duration(i)*7*time.Second)))
+	}
+
+	return lines, nil
+}
+
 func (e *engine) Logs(ctx context.Context, name string, tail int) (<-chan docker.LogLine, error) {
 	c, err := e.Get(ctx, name)
 	if err != nil {

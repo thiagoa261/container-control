@@ -3,7 +3,7 @@ package views
 templ Account(data AccountData) {
 	@Page("Conta", data.Shell) {
 		<div id="account" hx-get="/account" hx-select="#account-content" hx-disinherit="hx-select" hx-trigger="account-changed from:body">
-			<div id="account-content">
+			<div id="account-content" class="settings">
 				<header class="title-row">
 					<div>
 						<h1>Conta</h1>
@@ -27,6 +27,7 @@ templ Account(data AccountData) {
 						<button class="button button-primary" type="button" hx-get="/account/two-factor/new" hx-target="#dialog">Ligar</button>
 					}
 				</section>
+				@tokensCard(data)
 			</div>
 		</div>
 	}
@@ -77,7 +78,7 @@ templ RecoveryCodesDialog(codes []string) {
 templ DisableTwoFactorDialog(message string) {
 	<form hx-post="/account/two-factor/disable" hx-target="#dialog">
 		<h2 id="dialog-title">Desligar o login em dois fatores?</h2>
-		<p>O login volta a pedir só o usuário e a senha, e os códigos de recuperação deixam de valer.</p>
+		<p>O login volta a pedir só o usuário e a senha, e os códigos de recuperação e os tokens de MCP deixam de valer.</p>
 		<label class="field">
 			Código do app ou de recuperação
 			@codeInput()

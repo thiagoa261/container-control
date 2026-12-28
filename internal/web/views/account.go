@@ -3,14 +3,19 @@ package views
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"rsc.io/qr"
+
+	"github.com/thiagoa261/container-control/internal/store"
 )
 
 type AccountData struct {
 	Shell         Shell
 	TwoFactor     bool
 	RecoveryCodes int
+	Tokens        []store.Token
+	Now           time.Time
 }
 
 type TwoFactorForm struct {

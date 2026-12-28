@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/thiagoa261/container-control/internal/auth"
 	"github.com/thiagoa261/container-control/internal/store"
@@ -103,10 +104,18 @@ func (s *server) accountPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	tokens, err := s.Store.Tokens(r.Context(), user.ID)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+
 	s.render(w, r, http.StatusOK, views.Account(views.AccountData{
 		Shell:         s.shell(r, "/account"),
 		TwoFactor:     user.TwoFactor(),
 		RecoveryCodes: left,
+		Tokens:        tokens,
+		Now:           time.Now(),
 	}))
 }
 

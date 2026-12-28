@@ -50,10 +50,29 @@ document.addEventListener("click", (event) => {
 		dialog.close();
 	}
 
+	const copyButton = event.target.closest("[data-copy]");
+
+	if (copyButton) {
+		copy(copyButton);
+	}
+
 	if (event.target.closest("[data-dismiss]")) {
 		notice.replaceChildren();
 	}
 });
+
+async function copy(button) {
+	const source = document.getElementById(button.dataset.copy);
+
+	try {
+		await navigator.clipboard.writeText(source.textContent);
+		button.textContent = "Copiado";
+	} catch {
+		// Sem HTTPS o navegador não deixa copiar; o texto fica selecionado para o Ctrl+C.
+		getSelection().selectAllChildren(source);
+		button.textContent = "Aperte Ctrl+C";
+	}
+}
 
 document.addEventListener("keydown", (event) => {
 	if (event.key !== "Escape") {

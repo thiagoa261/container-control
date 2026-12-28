@@ -11,9 +11,11 @@ type Action struct {
 	Action        string
 	Origin        string
 	Username      string
-	OK            bool
-	Detail        string
-	CreatedAt     time.Time
+	// TokenName identifica o token quando a ação veio por MCP.
+	TokenName string
+	OK        bool
+	Detail    string
+	CreatedAt time.Time
 }
 
 // AddAction registra com a hora atual quando CreatedAt está vazio.
@@ -23,9 +25,9 @@ func (s *Store) AddAction(ctx context.Context, a Action) error {
 	}
 
 	_, err := s.db.ExecContext(ctx, `
-		INSERT INTO actions (container_name, action, origin, username, ok, detail, created_at)
-		VALUES (?, ?, ?, nullif(?, ''), ?, ?, ?)`,
-		a.ContainerName, a.Action, a.Origin, a.Username, a.OK, a.Detail, a.CreatedAt.Unix())
+		INSERT INTO actions (container_name, action, origin, username, token_name, ok, detail, created_at)
+		VALUES (?, ?, ?, nullif(?, ''), ?, ?, ?, ?)`,
+		a.ContainerName, a.Action, a.Origin, a.Username, a.TokenName, a.OK, a.Detail, a.CreatedAt.Unix())
 
 	return err
 }
@@ -34,7 +36,7 @@ func (s *Store) AddAction(ctx context.Context, a Action) error {
 // container vazio traz todos; before igual a zero começa da mais recente.
 func (s *Store) Actions(ctx context.Context, container string, before int64, limit int) ([]Action, error) {
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT id, container_name, action, origin, coalesce(username, ''), ok, detail, created_at
+		SELECT id, container_name, action, origin, coalesce(username, ''), token_name, ok, detail, created_at
 		FROM actions
 		WHERE (?1 = '' OR container_name = ?1) AND (?2 = 0 OR id < ?2)
 		ORDER BY id DESC
@@ -49,7 +51,7 @@ func (s *Store) Actions(ctx context.Context, container string, before int64, lim
 		var a Action
 		var createdAt int64
 
-		if err := rows.Scan(&a.ID, &a.ContainerName, &a.Action, &a.Origin, &a.Username, &a.OK, &a.Detail, &createdAt); err != nil {
+		if err := rows.Scan(&a.ID, &a.ContainerName, &a.Action, &a.Origin, &a.Username, &a.TokenName, &a.OK, &a.Detail, &createdAt); err != nil {
 			return nil, err
 		}
 
